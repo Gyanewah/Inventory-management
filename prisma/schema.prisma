@@ -1,0 +1,112 @@
+// schema.prisma
+
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+  url      = env("DATABASE_URL")
+}
+
+// Enums
+enum Role {
+  USER
+  MANAGER
+  OWNER
+}
+
+enum SalesChannel {
+  IN_STORE
+  ONLINE
+}
+
+enum OrderStatus {
+  PENDING
+  PROCESSING
+  SHIPPED
+  DELIVERED
+  CANCELLED
+  COMPLETED
+}
+
+// Models
+model User {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  email     String   @unique
+  name      String?
+  password  String   // Remember to hash this!
+  role      Role     @default(USER)
+  sales     Sale[]   // Relation
+}
+
+model Category {
+  id        String    @id @default(cuid())
+  name      String    @unique @db.VarChar(255)
+  products  Product[] // Relation back to products
+  createdAt DateTime  @default(now())
+}
+
+model Product {
+  id          String   @id @default(cuid())
+  createdAt   DateTime @default(now())
+  updatedAt   DateTime @updatedAt
+  name        String   @db.VarChar(255)
+  description String?  @db.Text
+  price       Float    // Use Float for decimal prices
+  quantity    Int      @default(0)
+  imageUrl    String?  // Store image URL (Cloudinary, etc.)
+  sku         String?  @unique // Stock Keeping Unit
+  
+  // Relations
+  category    Category @relation(fields: [categoryId], references: [id])
+  categoryId  String
+  sales       Sale[]
+  
+  @@index([categoryId])
+  @@index([name])
+}
+
+model Sale {
+  id          String       @id @default(cuid())
+  createdAt   DateTime     @default(now())
+  
+  // Product info
+  product     Product      @relation(fields: [productId], references: [id])
+  productId   String
+  quantity    Int
+  totalPrice  Float        // Snapshot of price at time of sale
+  
+  // Sales channel
+  channel     SalesChannel @default(IN_STORE)
+  status      OrderStatus  @default(COMPLETED)
+  
+  // User who recorded the sale
+  user        User         @relation(fields: [userId], references: [id])
+  userId      String
+  
+  // Customer info (optional, for online sales)
+  customer    Customer?    @relation(fields: [customerId], references: [id])
+  customerId  String?
+  
+  @@index([productId])
+  @@index([userId])
+  @@index([createdAt])
+}
+
+model Customer {
+  id        String   @id @default(cuid())
+  createdAt DateTime @default(now())
+  updatedAt DateTime @updatedAt
+  
+  name      String
+  email     String   @unique
+  phone     String?
+  address   String?  @db.Text
+  
+  sales     Sale[]
+  
+  @@index([email])
+}
